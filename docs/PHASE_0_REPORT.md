@@ -3,14 +3,22 @@
 **Project:** HindiASR (MySivi AI Technical Hiring Assignment)
 **Date:** December 25, 2026
 **Target Submission:** December 27, 2026 | **Budget:** ₹0
-**Status:** Complete — **Stopped awaiting approval for Phase 1**
+**Status:** Complete — **Superseded by Phase 1 corrections noted below**
+
+> [!NOTE]
+> **Phase 1 Corrections Applied:**
+> 1. `openai/whisper-small` HF model card license is **`apache-2.0`** (OpenAI's GitHub repo uses MIT); verified SHA `973afd24965f72e36ca33b3055d56a652f456b4d`.
+> 2. `google/fleurs` (`hi_in`) HF Parquet schema contains **no `speaker_id` column** (`id`, `num_samples`, `path`, `audio`, `transcription`, `raw_transcription`, `gender`, `lang_id`, `language`, `lang_group_id`). Speaker-disjointness is documented in arXiv:2205.12446, not programmatically verifiable from Parquet metadata alone.
+> 3. Whisper `large-v2` FLEURS Hindi WER corrected from `21.5%` to `21.9%`; Tiny/Base figures flagged pending direct PDF Table 11 check.
+> 4. Audio durations (`~3.5 h / ~0.4 h / ~0.7 h`), GPU VRAM, and training duration remain **estimates** until measured on Kaggle.
+> 5. Fine-tuning leakage (`train` vs. `val`/`test`) is distinct from closed Whisper pretraining contamination.
 
 ---
 
 ## Acceptance Criteria Checklist
 
 ### 1. Recommended Model and Justification
-- **Selection:** `openai/whisper-small` (~244M parameters, MIT license, 12 enc / 12 dec layers, `d_model=768`, 12 heads).
+- **Selection:** `openai/whisper-small` (~244M parameters, Apache-2.0 on HF card / MIT on OpenAI repo, 12 enc / 12 dec layers, `d_model=768`, 12 heads).
 - **Justification:** Provides a genuine zero-shot Hindi baseline (43.6% WER on FLEURS `hi` in arXiv:2212.04356 Table 11), avoiding Tiny/Base collapse (>100% WER) and Medium/IndicConformer compute overhead on free T4 GPUs. Community reference `vasista22/whisper-hindi-small` (~9.02% self-reported FLEURS WER) confirms strong Hindi ceiling for this architecture. Wav2Vec2 XLS-R lacks a pretrained Hindi CTC head, and IndicWav2Vec-Hindi is already heavily Hindi-trained.
 
 ### 2. Recommended Dataset and Verified Access Status
@@ -20,8 +28,8 @@
 - **Alternatives Assessed:** `ai4bharat/Kathbath` (`hindi`, CC-BY-4.0, ~150.2 h, auto-gated HF login — optional augmentation fallback); Mozilla Common Voice Hindi (CC0, migrated off direct HF hosting to Mozilla Data Collective); Shrutilipi/IndicVoices (auto-gated, too large for MVP); OpenSLR 103/118 (manual archive prep).
 
 ### 3. Proposed Training, Validation, and Test Strategy
-- Use official speaker-disjoint, sentence-disjoint `google/fleurs` (`hi_in`) splits (`train` / `validation` / `test`).
-- Enforce Phase 1 automated checks: `speaker_id` overlap, transcript overlap, SHA-256 audio duplicates, duration (>30 s / <0.3 s), empty labels, token length (≤448).
+- Use official `google/fleurs` (`hi_in`) splits (`train` / `validation` / `test`; speaker-disjoint per arXiv:2205.12446, not programmatically verifiable without `speaker_id`).
+- Enforce Phase 1 automated checks: transcript overlap, canonical decoded waveform SHA-256 duplicates, duration (>30 s / <0.3 s), empty labels, token length (≤448), and conditional `speaker_id` check if present.
 - Report **Raw** and **Primary Normalized** (NFC, strip ZWJ/ZWNJ/ZWSP/BOM, danda normalization, digit normalization, punctuation strip — **preserving Devanagari matras, halant, anusvara, chandrabindu, visarga, and nukta**) **WER & CER**, plus absolute/relative error reduction and paired bootstrap 95% CIs.
 - Identical greedy decoding (`language="hi"`, `task="transcribe"`, `num_beams=1`, `do_sample=False`, `max_new_tokens=225`).
 - Validation-only checkpoint selection (lowest primary normalized val WER; tie-break val CER). Test set strictly untouched until single final evaluation of baseline and winning checkpoint.

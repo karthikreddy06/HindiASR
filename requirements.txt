@@ -1,0 +1,25 @@
+# HindiASR — Kaggle-compatible ASR fine-tuning & evaluation dependencies
+# Intentionally omits torch / torchaudio to preserve Kaggle's preinstalled CUDA build.
+# Target Python on Kaggle: 3.11 or 3.12 (do NOT use local Python 3.14 for ML training).
+
+# Hugging Face core stack (4.x + datasets 3.x avoids datasets>=4 torchcodec/FFmpeg breaks
+# and transformers 5.x API churn while staying compatible with peft & accelerate)
+transformers>=4.45.0,<5.0.0
+datasets>=3.2.0,<4.0.0
+peft>=0.13.2,<0.19.0
+accelerate>=1.0.0,<2.0.0
+huggingface_hub>=0.25.0,<1.0.0
+pyarrow>=15.0.0
+
+# Audio & evaluation
+soundfile>=0.12.1,<1.0.0
+librosa>=0.10.2,<1.0.0
+scipy>=1.11.0
+numpy>=1.26.0,<3.0.0
+jiwer>=3.0.4,<4.0.0
+
+# Analysis, plotting & testing
+pandas>=2.0.0
+matplotlib>=3.7.0
+tqdm>=4.66.0
+pytest>=8.0.0

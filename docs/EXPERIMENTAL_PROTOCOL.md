@@ -18,8 +18,8 @@ This document defines the controlled, leakage-free experimental protocol to eval
 | Global Random Seed | `SEED = 42` applied to Python `random`, `numpy.random`, `torch.manual_seed`, `torch.cuda.manual_seed_all`, and `transformers.set_seed(42)`. |
 | Determinism Flags | Set `torch.backends.cudnn.deterministic = True` and `torch.backends.cudnn.benchmark = False` (log any nondeterministic ops if PyTorch warns). |
 | Environment Logging | Record exact `python`, `torch`, `transformers`, `peft`, `datasets`, `accelerate`, `jiwer`, `soundfile`, `librosa` versions, CUDA version, and GPU name (`nvidia-smi`) at notebook start. |
-| Dataset Revision Pinning | Load `google/fleurs` (`hi_in`) with explicit `revision="refs/convert/parquet"` and log the resolved HF commit SHA. |
-| Model Revision Pinning | Log exact HF commit SHA for `openai/whisper-small`. |
+| Dataset Revision Pinning | Load `google/fleurs` (`hi_in`) with explicit `revision="d5f215a493cfee7cb1c6cf53fca907904cd02f61"` (the verified `refs/convert/parquet` commit SHA; fallback `refs/convert/parquet`). |
+| Model Revision Pinning | Pin/log `openai/whisper-small` HF commit SHA (`973afd24965f72e36ca33b3055d56a652f456b4d`). |
 | Config Snapshot | Persist all hyperparameters, decoding args, and normalization settings in a JSON manifest saved alongside each adapter checkpoint. |
 
 ---
@@ -30,18 +30,16 @@ This document defines the controlled, leakage-free experimental protocol to eval
 
 Use the official `google/fleurs` (`hi_in`) splits (arXiv:2205.12446; exact live counts re-verified in Phase 1):
 
-- **Train:** `train` (~2,120 utterances / ~3.5 h) — model weight updates only.
-- **Validation:** `validation` (~239 utterances / ~0.4 h) — checkpoint selection, early stopping, and hyperparameter/ablation comparisons.
-- **Test (Untouched):** `test` (~418 utterances / ~0.7 h) — evaluated **exactly twice**: once for zero-shot baseline (`whisper-small`) and once for the single winning validation-selected checkpoint.
-
-*(If Kathbath or OpenSLR 103 augmentation is triggered as a fallback, augmented samples are appended strictly to `train` only, never `validation` or `test`, and checked against FLEURS transcripts for leakage.)*
+- **Train:** `train` (2,120 rows; ~3.5 h **[Estimate]**) — model weight updates only.
+- **Validation:** `validation` (239 rows; ~0.4 h **[Estimate]**) — checkpoint selection, early stopping, and hyperparameter/ablation comparisons.
+- **Test (Untouched):** `test` (418 rows; ~0.7 h **[Estimate]**) — automated integrity checks permitted in Phase 1, then evaluated **exactly twice** in later phases: once for zero-shot baseline (`whisper-small`) and once for the single winning validation-selected checkpoint. Never inspected manually or used for model/hyperparameter selection.
 
 ### 3.2 Mandatory Data Hygiene Checks (Phase 1, before training)
 
 Run and log explicit assertions/reports for:
-1. **Speaker Disjointness:** Compute set intersections of `speaker_id` across `train ∩ validation`, `train ∩ test`, and `validation ∩ test`. Expected: **empty sets**. Report any overlap as a critical finding.
-2. **Transcript Overlap:** Check exact and normalized `transcription` / `raw_transcription` intersections across splits (note: FLEURS sentences are partitioned across splits by design; verify zero unintended overlap).
-3. **Duplicate Audio Check:** Compute SHA-256 hashes over raw audio bytes (and waveform duration/checksum sanity check) within and across splits. Remove exact duplicates in `train` only if found; flag any cross-split duplicate immediately.
+1. **Speaker Disjointness (Conditional):** Check `speaker_id` overlap **only if** a speaker identifier column exists in the loaded schema. For `google/fleurs` (`hi_in`) Parquet, HF metadata verified **no `speaker_id` column is present** (only `gender`, which is not a speaker ID). Record speaker disjointness as *documented in arXiv:2205.12446 but not programmatically verifiable from Parquet metadata*.
+2. **Transcript Overlap:** Check exact and normalized `transcription` / `raw_transcription` intersections across splits.
+3. **Duplicate Audio Check:** Compute SHA-256 hashes over **canonical decoded waveforms** (`float32`, mono, 16 kHz, contiguous byte representation) — not solely container bytes — to catch identical audio encoded with differing headers. Report within-split and cross-split matches; never silently drop rows.
 4. **Audio & Label Quality:** Check for null/empty transcripts, non-finite waveform samples (`NaN`/`Inf`), zero-amplitude clips, sampling rate mismatches (confirm 16,000 Hz mono), and durations > 30.0 s (Whisper encoder window limit) or < 0.3 s.
 5. **Token Length Audit:** Verify tokenized target label lengths fit Whisper's `max_target_positions = 448`. Log distribution (mean, p95, max).
 
@@ -85,7 +83,7 @@ Baseline (`openai/whisper-small`) and fine-tuned checkpoints **must** use byte-i
 | :--- | :--- | :--- |
 | `language` | `"hi"` | Prevents cross-script Urdu/English drift |
 | `task` | `"transcribe"` | Prevents accidental `translate` (Hindi→English) |
-| `forced_decoder_ids` | Whisper processor prompt IDs for `("hi", "transcribe")` | Applied identically to baseline & fine-tuned |
+| `forced_decoder_ids` | Set `model.config.forced_decoder_ids = None` and `model.generation_config.forced_decoder_ids = None`; pass `language="hi"`, `task="transcribe"` via `generation_config` / `generate()` | Avoids Hugging Face conflict warnings/errors in Transformers 4.44+/5.x |
 | `do_sample` | `False` | Deterministic decoding |
 | `num_beams` | `1` (greedy) | Fast, reproducible primary comparison |
 | `max_new_tokens` | `225` | Prevents runaway repetition loops while fitting FLEURS sentences |
@@ -153,4 +151,4 @@ On the untouched test set (and separately on the real-audio demo clips), inspect
 3. **Single-Seed Budget Constraint:** A 3-day ₹0 budget typically allows 1 primary seed + limited ablations (not multi-seed ensembles); mitigated by paired bootstrap CIs on test errors.
 4. **Evaluation Sensitivity:** Normalizer choices (punct/digits/nukta) strongly affect absolute WER/CER; mitigated by publishing Raw, Primary Normalized, and optional Diagnostic metrics side by side.
 5. **Model Capacity Ceiling:** `whisper-small` (~244M) has smaller Hindi representations than `whisper-large-v3` or IndicConformer-600M; this assignment optimizes rigor and measurable delta under free compute, not global SOTA.
-6. **Pretraining Contamination Uncertainty:** Whisper's closed 680k h web pretraining mix cannot be verified against FLEURS sentence text; however, the *relative* gain from fine-tuning on disjoint FLEURS splits remains controlled.
+6. **Fine-Tuning Leakage vs. Pretraining Contamination:** Automated split audits protect against **fine-tuning data leakage** (`train` vs. `validation`/`test`). They **cannot** detect whether public Wikipedia/FLoRes text appeared in OpenAI Whisper's closed 680,000 h web pretraining corpus — a distinct, unmeasurable threat to absolute zero-shot estimates (though relative fine-tuning gains on disjoint splits remain controlled).
