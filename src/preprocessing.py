@@ -16,6 +16,49 @@ from src.audio import (
 )
 from src.normalization import normalize_for_eval, normalize_for_training
 
+DEFAULT_EXPECTED_SPLIT_COUNTS: dict[str, int] = {
+    "train": 2120,
+    "validation": 239,
+    "test": 418,
+}
+
+
+def build_fleurs_parquet_data_files(
+    dataset_id: str = "google/fleurs",
+    dataset_config: str = "hi_in",
+    dataset_revision: str = "d5f215a493cfee7cb1c6cf53fca907904cd02f61",
+    list_files_fn: Callable[[str, str], Sequence[str]] | None = None,
+) -> dict[str, list[str]]:
+    """Build revision-pinned `hf://datasets/` Parquet URLs per split.
+
+    Works around `ValueError: BuilderConfig 'hi_in' not found` when loading
+    `google/fleurs` from `refs/convert/parquet` via `datasets>=3.x`.
+    """
+    if list_files_fn is None:
+        from huggingface_hub import HfApi
+
+        api = HfApi()
+        repo_files = api.list_repo_files(
+            repo_id=dataset_id, repo_type="dataset", revision=dataset_revision
+        )
+    else:
+        repo_files = list_files_fn(dataset_id, dataset_revision)
+
+    data_files: dict[str, list[str]] = {}
+    for split in ("train", "validation", "test"):
+        prefix = f"{dataset_config}/{split}/"
+        matched = sorted(
+            f"hf://datasets/{dataset_id}@{dataset_revision}/{p}"
+            for p in repo_files
+            if p.startswith(prefix) and p.endswith(".parquet")
+        )
+        if not matched:
+            raise FileNotFoundError(
+                f"No Parquet files found for {dataset_id}@{dataset_revision} under '{prefix}'"
+            )
+        data_files[split] = matched
+    return data_files
+
 
 @dataclass(frozen=True)
 class Phase1Config:
@@ -32,6 +75,33 @@ class Phase1Config:
     max_duration_s: float = 30.0
     max_label_tokens: int = 448
     text_column: str = "raw_transcription"
+
+
+def load_fleurs_parquet_dataset(
+    config: Phase1Config = Phase1Config(),
+    expected_counts: Mapping[str, int] | None = DEFAULT_EXPECTED_SPLIT_COUNTS,
+    decode_audio: bool = False,
+) -> Any:
+    """Load `google/fleurs` (`hi_in`) via explicit revision-pinned Parquet URLs."""
+    from datasets import Audio, load_dataset
+
+    data_files = build_fleurs_parquet_data_files(
+        dataset_id=config.dataset_id,
+        dataset_config=config.dataset_config,
+        dataset_revision=config.dataset_revision,
+    )
+    ds = load_dataset("parquet", data_files=data_files)
+    if expected_counts:
+        for split_name, expected in expected_counts.items():
+            actual = len(ds[split_name])
+            if actual != expected:
+                raise AssertionError(
+                    f"Unexpected row count for '{split_name}': expected {expected}, got {actual}"
+                )
+    if not decode_audio:
+        for split_name in list(ds.keys()):
+            ds[split_name] = ds[split_name].cast_column("audio", Audio(decode=False))
+    return ds
 
 
 def process_example(

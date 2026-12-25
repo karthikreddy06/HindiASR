@@ -11,7 +11,7 @@ Reproducible, resource-constrained fine-tuning and evaluation of open-source Aut
 
 ## Project Status
 
-- **Current Phase:** Phase 1 — Dataset Preparation, Auditing & Kaggle Notebook (**Code/Local Verification Complete — awaiting Kaggle execution & Phase 2 approval**)
+- **Current Phase:** Phase 2 — Zero-Shot Baseline Evaluation (**Implemented locally; awaiting Kaggle execution**)
 - **Budget:** ₹0 (free-tier compute only)
 - **Target Completion:** December 27, 2026 (3-day timeline)
 - **Primary Evaluation Focus:** Research rigor, controlled experimental methodology, Hindi Unicode hygiene, and measurable WER/CER improvement over a zero-shot baseline on an untouched test set.

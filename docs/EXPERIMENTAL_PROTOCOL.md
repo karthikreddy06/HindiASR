@@ -30,9 +30,15 @@ This document defines the controlled, leakage-free experimental protocol to eval
 
 Use the official `google/fleurs` (`hi_in`) splits (arXiv:2205.12446; exact live counts re-verified in Phase 1):
 
-- **Train:** `train` (2,120 rows; ~3.5 h **[Estimate]**) — model weight updates only.
-- **Validation:** `validation` (239 rows; ~0.4 h **[Estimate]**) — checkpoint selection, early stopping, and hyperparameter/ablation comparisons.
-- **Test (Untouched):** `test` (418 rows; ~0.7 h **[Estimate]**) — automated integrity checks permitted in Phase 1, then evaluated **exactly twice** in later phases: once for zero-shot baseline (`whisper-small`) and once for the single winning validation-selected checkpoint. Never inspected manually or used for model/hyperparameter selection.
+- **Train:** `train` (2,120 rows; **6.66 h measured on Kaggle**; 2,115 ≤30 s, 5 >30 s) — model weight updates only.
+- **Validation:** `validation` (239 rows; **0.71 h measured on Kaggle**; all 239 ≤30 s) — zero-shot baseline, checkpoint selection, early stopping, and hyperparameter/ablation comparisons.
+- **Test (Untouched):** `test` (418 rows; **1.34 h measured on Kaggle**; 417 ≤30 s, 1 >30 s) — automated integrity checks completed in Phase 1; reserved strictly for single final evaluation.
+
+### 3.3 Proposed Final Test Evaluation Protocol (To Be Finalized Before Test Inference)
+
+1. **Primary Official Test Set (All 418 Samples):** Evaluate both the zero-shot baseline (`openai/whisper-small`) and the winning validation-selected checkpoint across **all 418 official test recordings** using identical decoding settings. For the **single test recording exceeding 30 s**, use identical Whisper long-form decoding (`return_timestamps=False` chunked/sequential sliding window or identical Transformers long-form pipeline config, locked identically across both models *before* running test inference).
+2. **Secondary Short-Form Comparison (417 Samples ≤30 s):** Report corpus-level raw & normalized WER/CER separately on the 417 short-form test samples to match the single-window 30 s inference regime cleanly without confounding chunk-boundary effects.
+3. **Integrity Rule:** No test transcripts are manually inspected, and neither the 418- nor 417-sample test results may ever be used for checkpoint selection, decoding tuning, or hyperparameter changes.
 
 ### 3.2 Mandatory Data Hygiene Checks (Phase 1, before training)
 

@@ -3,7 +3,7 @@
 **Project:** HindiASR (MySivi AI Technical Hiring Assignment)
 **Date:** December 25, 2026
 **Budget:** ₹0 | **Seed:** `42`
-**Status:** Local implementation & unit verification **COMPLETE** — **awaiting Kaggle execution of `notebooks/HindiASR_Finetuning.ipynb` before Phase 2 approval**.
+**Status:** Kaggle runtime validation **COMPLETE** (Dec 25, 2026) — synchronized loader fix applied; proceeding to Phase 2 zero-shot baseline evaluation.
 
 ---
 
@@ -78,10 +78,24 @@ Queried read-only from Hugging Face Hub API and `datasets-server` on December 25
   - `test_metrics.py` (5 tests): perfect match, S/D/I + matra CER, mismatched length guard, raw vs normalized delta, error reduction.
 - Notebook syntax/cell verification: `notebooks/HindiASR_Finetuning.ipynb` (22 cells, 12 code cells, `nbformat 4.5`) validated via `ast.parse`, `json.load`, and embedded utility cell execution smoke test.
 
-### Pending Kaggle Verification (Not Yet Executed)
-- Live `pip` dependency install on Kaggle Python 3.11/3.12.
-- Live GPU/RAM/disk check (`T4 x2` availability & remaining weekly quota).
-- Full `google/fleurs` (`hi_in`) Parquet download, `soundfile` decoding, exact audio duration/hours per split, token length stats, duplicate/overlap counts, `jiwer` cross-check, and PNG chart generation.
+### Actual Kaggle Verification Results (Executed Dec 25, 2026)
+
+- **Environment:** Python `3.13.16` | PyTorch `2.11.0+cu130` | Transformers `4.57.6` | Datasets `3.6.0` | PEFT `0.18.1` | Accelerate `1.15.0` | Hugging Face Hub `0.36.2`
+- **Hardware:** `2 × Tesla T4` (`14.56 GiB` VRAM each) | System RAM: `31.35 GiB` | Initial free disk: `19.50 GiB`
+- **Loader fix applied:** Direct `load_dataset("google/fleurs", "hi_in", revision=...)` failed with `ValueError: BuilderConfig 'hi_in' not found. Available: ['default']`. Resolved by listing files via `HfApi().list_repo_files()` on the pinned revision, selecting Parquet shards under `hi_in/{train,validation,test}/`, building revision-pinned `hf://datasets/` URLs, loading via `load_dataset("parquet", data_files=...)`, and asserting split counts. Preserves `Audio(decode=False)` and explicit SoundFile decoding.
+- **Measured Split Statistics:**
+  - `train`: **2,120 samples**, **6.66 hours** (`2,115` short-form ≤30 s; **5 > 30 s**)
+  - `validation`: **239 samples**, **0.71 hours** (`239` short-form ≤30 s; **0 > 30 s**)
+  - `test`: **418 samples**, **1.34 hours** (`417` short-form ≤30 s; **1 > 30 s**)
+  - **Total:** **2,777 samples**, **~8.71 hours** | All recordings **16 kHz**
+- **Integrity & Leakage Audit:**
+  - Within-split audio duplicates: **0** | Cross-split audio duplicates: **0**
+  - Exact & normalized cross-split transcript overlaps: **0**
+  - Speaker IDs: **unavailable** (independent speaker-disjointness verification not possible from HF Parquet metadata)
+  - Whisper feature shape: **`(1, 80, 3000)` `float32`**
+  - All 3 manifests (`train.jsonl`, `validation.jsonl`, `test.jsonl`) and `phase1_audit_report.json` generated
+  - **7 automated checks passed**; 1 informational limitation (absent `speaker_id`)
+- **Pip/Dependency Notes:** Any unrelated preinstalled Kaggle package resolver warnings did not affect execution or imports; CUDA PyTorch (`2.11.0+cu130`) remained intact.
 
 ---
 
