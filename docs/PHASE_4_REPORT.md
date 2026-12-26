@@ -61,4 +61,4 @@ Evaluated strictly once on the pinned `google/fleurs` (`hi_in`) held-out `test` 
 
 ## 4. Next Phase
 
-- **Phase 5:** Real-world Hindi audio demonstration & video script — see [PHASE_5_DEMO_SCRIPT.md](PHASE_5_DEMO_SCRIPT.md).
+- **Phase 5:** Real-world Hindi audio demonstration completed (`4` clips, `20.757 s`, provisional refs; 3 improved, 1 mixed clip collapsed to `"absolve."`) — see [PHASE_5_REPORT.md](PHASE_5_REPORT.md) and [PHASE_5_DEMO_SCRIPT.md](PHASE_5_DEMO_SCRIPT.md).

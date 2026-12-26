@@ -4,15 +4,16 @@ Reproducible, ₹0-budget fine-tuning and evaluation of `openai/whisper-small` w
 
 ## Public Links
 
-> **Status:** Final research report, charts, code, tests, and standalone Kaggle Phase 5 demo cell are complete. Populate the live links below after running Phase 5 and recording the demo video.
+> **Status:** All experiments (Phases 0–5), reports, charts, tests, and submission ZIP are complete. Only the three live public URLs below remain pending.
 
-- **Public Kaggle Notebook:** `[PENDING — Set Kaggle notebook Public & paste URL]`
+- **Public Kaggle Notebook:** `[PENDING — Set notebook Public & paste Kaggle URL]`
 - **Real-Audio Demonstration Video (3–5 min):** `[PENDING — Record Phase 5 demo, upload Unlisted/Public & paste URL]`
+- **GitHub Repository:** `[PENDING — Push local main branch & paste GitHub URL]`
 - **Final Research Report:** [docs/HindiASR_Final_Report.pdf](docs/HindiASR_Final_Report.pdf) | [docs/HindiASR_Final_Report.docx](docs/HindiASR_Final_Report.docx) (editable)
 
-## Key Verified Results (Held-Out FLEURS Hindi Test, `N = 418`, Pure FP16)
+## Headline Verified Results
 
-Frozen Epoch 3 LoRA adapter (`r=32`, `alpha=64`, `q_proj`/`v_proj`, **3.54M trainable = 1.4429%**, SHA-256 prefix **`5a75ef383ddc2122`**):
+### A. Held-Out FLEURS Hindi Test (`N = 418`, Pure FP16 — Frozen Epoch 3 `5a75ef383ddc2122`)
 
 | Metric | Zero-Shot Baseline | LoRA Epoch 3 | Absolute Δ | Rel. Reduction | Paired Bootstrap 95% CI |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -23,8 +24,23 @@ Frozen Epoch 3 LoRA adapter (`r=32`, `alpha=64`, `q_proj`/`v_proj`, **3.54M trai
 | Short-Form Norm WER (`N = 417`) | 66.0653% | 47.8498% | −18.2155 pp | −27.57% | JiWER `all_match=True` |
 | Long-Form Norm WER (`N = 1`, 30 s chunks) | 118.31% | 67.61% | −50.70 pp | −42.85% | Included in `N = 418` |
 
-- **Diagnostics (Baseline → Epoch 3):** Repetition loops **`32 → 2`** (−93.8%) | Near-truncation **`57 → 30`** (−47.4%) | **Unwanted Latin script presence `7 → 241`** (e.g., validation tokens `absolvi`, `prend`, `absolute` — reported transparently without test tuning).
-- **Phase 5 Real-Audio Demo:** Ready in notebook cell `phase5-demo` (4 clips: `clip1_clean.wav`–`clip4_noise.wav`, provisional references marked until verified against recordings; raw voice files excluded from Git/ZIP for privacy).
+- Repetition loops: **`32 → 2`** (−93.8%) | Near-truncation: **`57 → 30`** (−47.4%) | **Latin script presence: `7 → 241`** (e.g., validation tokens `absolvi`, `prend`, `absolute`).
+- Inference time (`N = 418`): Baseline **`146.7741 s`** | Unmerged LoRA **`200.292 s`**.
+
+### B. Real-World Hindi Audio Demo (`4` Clips, `20.757 s`, Provisional References)
+
+| Clip | Scenario | Baseline Norm WER | LoRA Ep 3 Norm WER | Outcome |
+| :--- | :--- | :---: | :---: | :--- |
+| `clip1_clean.wav` | Clean Hindi | 50.00% | **16.67%** | Improved (−33.33 pp) |
+| `clip2_conversation.wav` | Conversation | 33.33% | **22.22%** | Improved (−11.11 pp) |
+| `clip3_mixed.wav` | Mixed Hindi-English | **36.36%** | **100.00%** | Collapsed (`"absolve."`) |
+| `clip4_noise.wav` | Background noise | 45.45% | **36.36%** | Improved (−9.09 pp) |
+| **Aggregate (`N = 4`)** | **20.757 s total** | **40.5405%** | **48.6486%** | **+8.11 pp (worse)** |
+
+- Aggregate CER: **`14.3713% → 47.9042%`** | Raw WER: **`51.3514% → 59.4595%`** | Raw CER: **`17.3410% → 49.1329%`** | Time: `1.879 s` vs `2.130 s`.
+- Unwanted cross-lingual tokens observed: **`absolute`**, **`absolve`**, and Cyrillic **`еся`**.
+- **Important distinction:** In-domain FLEURS read-speech WER improved **27.76% relative**, while the 4-clip real-world aggregate degraded solely because one out-of-distribution code-mixed clip collapsed to `"absolve."` (3 of 4 clips improved). References remain provisional until independently verified. Raw audio excluded from Git/ZIP.
+- Consolidated Kaggle artifact: `HindiASR_essential_artifacts.zip` (`32` files, `14.80 MiB`, SHA-256 prefix **`b79d26b162fd3c61`**).
 
 ## Repository Structure
 
@@ -34,21 +50,14 @@ HindiASR/
 ├── requirements.txt
 ├── .gitignore
 ├── notebooks/
-│   └── HindiASR_Finetuning.ipynb     # End-to-end self-contained Kaggle notebook (Phases 1–5 + recovery)
-├── src/
-│   ├── normalization.py              # Lossless Devanagari NFC normalization (training & eval tiers)
-│   ├── audio.py                      # SoundFile decoding, mono/16 kHz, validation, SHA-256, chunking
-│   ├── dataset_audit.py              # Schema, duplicate, overlap & conditional speaker checks
-│   ├── metrics.py                    # Corpus WER/CER edit counts, error reduction, paired bootstrap CI
-│   ├── preprocessing.py              # Pinned HF Parquet URL loader & JSONL manifest writer
-│   ├── baseline_eval.py              # Validation-only FP16 baseline evaluation w/ OOM backoff
-│   └── finetuning.py                 # Diagnostics, BOS/label checks, LoRA helpers, GradScaler guards
+│   └── HindiASR_Finetuning.ipynb     # End-to-end Kaggle notebook (Phases 1–5 + recovery + results)
+├── src/                              # Modular normalization, audio, audit, metrics, eval & LoRA helpers
 ├── tests/                            # 42 CPU-compatible stdlib unit tests (no GPU/HF install required)
 └── docs/
     ├── HindiASR_Final_Report.pdf     # Single submission research report (PDF)
     ├── HindiASR_Final_Report.docx    # Editable submission report (DOCX)
-    ├── assets/                       # Verified 200-DPI charts generated from measured results
-    ├── PHASE_0_REPORT.md … PHASE_4_REPORT.md
+    ├── assets/                       # 5 verified 200-DPI charts generated from actual results
+    ├── PHASE_0_REPORT.md … PHASE_5_REPORT.md
     ├── PHASE_5_DEMO_SCRIPT.md        # Exact 3–5 min video script & recording checklist
     ├── RESEARCH.md
     ├── EXPERIMENTAL_PROTOCOL.md
@@ -57,13 +66,6 @@ HindiASR/
 
 ## Quick Reproducibility
 
-1. **Run local CPU unit tests (zero ML installs required):**
-   ```powershell
-   py -3.12 -m unittest discover -s tests -v
-   ```
-   Verified result: **42 / 42 PASSED**.
-2. **Reproduce on Kaggle Free GPU (`T4 x2`, Internet On):**
-   Import [notebooks/HindiASR_Finetuning.ipynb](notebooks/HindiASR_Finetuning.ipynb), verify CUDA PyTorch is preserved, and run Sections 1–5 (pinned `openai/whisper-small @ 973afd24965f72e36ca33b3055d56a652f456b4d`, `google/fleurs` `hi_in` `@ d5f215a493cfee7cb1c6cf53fca907904cd02f61`).
-3. **Attribution & Licenses:**
-   - Google FLEURS (*Conneau et al., 2022, arXiv:2205.12446*) — **CC-BY-4.0**.
-   - OpenAI Whisper Small (*Radford et al., 2022, arXiv:2212.04356*) — **Apache-2.0** (HF card) / **MIT** (OpenAI repo).
+1. **Local CPU unit tests (zero ML installs):** `py -3.12 -m unittest discover -s tests -v` → **42 / 42 PASSED**.
+2. **Kaggle Free GPU (`T4 x2`, Internet On):** Import [notebooks/HindiASR_Finetuning.ipynb](notebooks/HindiASR_Finetuning.ipynb) (`openai/whisper-small @ 973afd24965f72e36ca33b3055d56a652f456b4d`, `google/fleurs` `hi_in` `@ d5f215a493cfee7cb1c6cf53fca907904cd02f61`).
+3. **Licenses:** Google FLEURS — **CC-BY-4.0** | OpenAI Whisper Small — **Apache-2.0** (HF card) / **MIT** (OpenAI repo).
