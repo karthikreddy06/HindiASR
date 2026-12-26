@@ -72,8 +72,22 @@ Validation-only diagnostic over all **239** Phase 2 zero-shot predictions (`/kag
 6. **Verified checkpoint resume:** Persists & restores `batch_size`, `grad_accum_steps`, optimizer, scheduler, scaler, `global_step`, `best_*`, `no_improve`, `history`, and RNG states via `set_peft_model_state_dict`.
 7. **Consistent evaluation precision:** Phase 3D reloads base model in **pure FP16** (`PeftModel`) matching Phase 2 baseline precision & decoding kwargs identically; Phase 3C epoch-end validation precision (`amp_fp16`) is explicitly logged.
 
-## 6. Deliverables & Pending Execution
+## 6. Actual Phase 3B Smoke Test Results (Measured Dec 26, 2026)
+
+| Metric | Measured Value |
+| :--- | :--- |
+| Smoke test loss | **`3.3274`** (finite) |
+| Nonzero adapter gradient tensors | **`72`** |
+| Peak VRAM (`batch_size=8`) | **`6.7934 GiB`** / `14.56 GiB` T4 |
+| Total / Trainable parameters | **`245,273,856`** / **`3,538,944` (`1.4429%`)** |
+| Batch / Grad Accum / Effective | `8` / `2` / `16` |
+| OOM backoff triggered | `False` |
+| Max label length (train / val) | `381` / `277` (limit `448`, **0 overflows**) |
+
+- **Phase 3C streaming update:** Replaced `batches_list = list(loader)` with streaming `iter(loader)` per accumulation window (constant batch RAM, exact `w_size` scaling incl. final incomplete window, `scaler.unscale_` before clipping, GradScaler-guarded LR stepping, fail-fast OOM).
+
+## 7. Deliverables & Pending Execution
 
 - Local modules: [src/finetuning.py](../src/finetuning.py) + [tests/test_finetuning.py](../tests/test_finetuning.py).
-- Canonical notebook updated with corrected Phase **3B, 3C, 3D** sections; Phase 4 test evaluation remains unimplemented.
-- **Pending:** Kaggle execution of Phase 3B–3D (do not cite training WER/CER until executed).
+- Canonical notebook updated with streaming Phase **3C**; Phase 4 test evaluation remains unimplemented.
+- **Pending:** Kaggle execution of Phase 3C–3D (do not cite training WER/CER until executed).
