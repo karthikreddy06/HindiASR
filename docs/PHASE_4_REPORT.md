@@ -2,7 +2,7 @@
 
 **Project:** HindiASR (MySivi AI Technical Hiring Assignment)
 **Date:** December 26, 2026
-**Status:** Standalone Kaggle Phase 4 script implemented & locally tested — **awaiting Kaggle GPU execution** (no test metrics fabricated).
+**Status:** Kaggle Phase 4 GPU execution **COMPLETE** (Dec 26, 2026) — verified, JiWER-matched, paired-bootstrap-validated held-out test results recorded below.
 
 ---
 
@@ -29,7 +29,36 @@
 - `phase4_final_comparison.png` (418/417 comparison bars + paired bootstrap 95% CI plot)
 - `/kaggle/working/HindiASR_phase4_final_artifacts.zip` (with SHA-256)
 
-## 3. Verification Status
+## 3. Actual Measured Held-Out Test Results (Dec 26, 2026)
 
-- Local unit tests (`paired_bootstrap_ci` + full suite): executed below.
-- Kaggle Phase 4 GPU execution: **pending** (do not report test WER/CER until executed).
+Evaluated strictly once on the pinned `google/fleurs` (`hi_in`) held-out `test` split with frozen Epoch 3 LoRA adapter (`sha256` prefix **`5a75ef383ddc2122`**), pure `torch.float16`, identical greedy decoding:
+
+### Full Official Test Set (`N = 418`: 417 short-form + 1 long-form)
+
+| Metric | Zero-Shot Baseline | LoRA Epoch 3 | Δ (pp) | Rel. Reduction | Paired Bootstrap 95% CI (pp) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Normalized WER (Primary)** | 66.4246% | **47.9857%** | **-18.4389** | **-27.76%** | **`[14.64, 22.87]`** |
+| **Normalized CER (Primary)** | 33.7854% | **27.1353%** | **-6.6501** | **-19.68%** | **`[3.42, 10.23]`** |
+| Raw WER (Secondary) | 71.2837% | 52.3898% | -18.8939 | -26.51% | — |
+| Raw CER (Secondary) | 34.7811% | 28.2966% | -6.4845 | -18.64% | — |
+
+### Subset Breakdown & Verification
+
+| Subset | Baseline Norm WER | Fine-Tuned Norm WER | JiWER `all_match` |
+| :--- | :---: | :---: | :---: |
+| Short-form (`N = 417`, ≤30 s) | 66.0653% | **47.8498%** (-18.22 pp, -27.57% rel.) | `True` (both models) |
+| Long-form (`N = 1`, >30 s, 30 s chunks) | 118.31% | **67.61%** (-50.70 pp, -42.85% rel.) | Included in `N = 418` (`True`) |
+
+- **Inference wall time:** Baseline **`146.7741 s`** | Fine-tuned **`200.292 s`** *(unmerged LoRA adapter adds runtime overhead; merging via `merge_and_unload()` eliminates this in deployment).*
+- **Test diagnostic shifts (Baseline → Epoch 3):** Repetition loops **`32 → 2`** (-93.8%) | Near-truncation **`57 → 30`** (-47.4%) | **Latin script presence `7 → 241`**.
+- **Archive:** `/kaggle/working/HindiASR_phase4_final_artifacts.zip`.
+
+### Key Limitation — Unwanted Latin Script Artifacts (`7 → 241`)
+
+- Validation-only Latin script investigation (`phase4_latin_investigation_val.json`) found unwanted Latin/Romance tokens such as **`absolvi`**, **`prend`**, and **`absolute`** inserted into Devanagari hypotheses (rising from `2 → 134` on val and `7 → 241` on test).
+- **Interpretation:** Despite substantial overall WER/CER reductions (**-27.76%** / **-19.68%**) and near-elimination of repetition loops (**32 → 2**), greedy LoRA adaptation on ~6.66 h of FLEURS Hindi introduced spurious multilingual subword leakage. No post-hoc filtering or checkpoint change was applied after inspecting test results (preserving experimental integrity).
+- **Future mitigation (outside this locked run):** Train with larger Hindi corpora (e.g., Kathbath/IndicVoices), inspect token-level loss/regularization or lower LR, evaluate beam search/repetition controls on validation only, and merge LoRA weights before latency benchmarking.
+
+## 4. Next Phase
+
+- **Phase 5:** Real-world Hindi audio demonstration & video script — see [PHASE_5_DEMO_SCRIPT.md](PHASE_5_DEMO_SCRIPT.md).

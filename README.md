@@ -11,8 +11,9 @@ Reproducible, resource-constrained fine-tuning and evaluation of open-source Aut
 
 ## Project Status
 
-- **Current Phase:** Phase 4 — Final Held-Out Test Evaluation (**Implemented locally; awaiting Kaggle execution**)
-- **Verified Validation (239 samples, Pure FP16, Epoch 3 `5a75ef383ddc2122`):** Norm WER `66.81%` → **`46.71%`** (-20.10 pp, -30.09% rel.) | Norm CER `33.33%` → **`25.74%`** (-7.60 pp, -22.79% rel.) | Repetition `21 → 2` | Near-truncation `29 → 14` | Anomaly noted: Latin presence `2 → 134` (investigating on validation in Phase 4).
+- **Current Phase:** Phase 5 — Real-World Hindi Audio Demonstration & Video (**Code ready; awaiting recorded demo clips & public links**)
+- **Final Held-Out Test (`N = 418`, Pure FP16, Frozen Epoch 3 `5a75ef383ddc2122`):** Norm WER **`66.42%` → `47.99%`** (-18.44 pp, **-27.76% rel.**, 95% CI `[14.64, 22.87]` pp) | Norm CER **`33.79%` → `27.14%`** (-6.65 pp, **-19.68% rel.**, 95% CI `[3.42, 10.23]` pp) | Raw WER `71.28%` → `52.39%` | Raw CER `34.78%` → `28.30%` | JiWER `all_match=True` | Short-form `N=417`: `66.07%` → `47.85%` | Long-form `N=1`: `118.31%` → `67.61%`.
+- **Diagnostics & Honest Limitation:** Repetition loops **`32 → 2`**, near-truncation **`57 → 30`**, **but** Latin script artifact presence rose **`7 → 241`** (e.g., validation tokens `absolvi`, `prend`, `absolute`); documented candidly without post-hoc test tuning.
 - **Budget:** ₹0 (free-tier compute only)
 - **Target Completion:** December 27, 2026 (3-day timeline)
 - **Primary Evaluation Focus:** Research rigor, controlled experimental methodology, Hindi Unicode hygiene, and measurable WER/CER improvement over a zero-shot baseline on an untouched test set.
@@ -34,7 +35,11 @@ Reproducible, resource-constrained fine-tuning and evaluation of open-source Aut
 - [docs/EXPERIMENTAL_PROTOCOL.md](docs/EXPERIMENTAL_PROTOCOL.md) — Controlled protocol, splits, leakage checks, Devanagari normalization, decoding settings, metrics, error analysis, and threats to validity.
 - [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Initial hyperparameters, fallback configs, checkpoint recovery, risk register, and 3-day execution schedule.
 - [docs/PHASE_0_REPORT.md](docs/PHASE_0_REPORT.md) — Concise sign-off summary addressing all 10 Phase 0 acceptance criteria (updated with Phase 1 corrections).
-- [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) — Phase 1 dataset verification, normalization/auditing implementation, test results, and Kaggle run instructions.
+- [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) — Phase 1 dataset verification, normalization/auditing implementation, and actual Kaggle audit results.
+- [docs/PHASE_2_REPORT.md](docs/PHASE_2_REPORT.md) — Zero-shot baseline evaluation implementation and measured validation metrics.
+- [docs/PHASE_3_REPORT.md](docs/PHASE_3_REPORT.md) — LoRA fine-tuning, diagnostics, smoke test, training curve results, and pure-FP16 Epoch 3 verification.
+- [docs/PHASE_4_REPORT.md](docs/PHASE_4_REPORT.md) — Final held-out test evaluation (418 & 417), paired bootstrap 95% CIs, and Latin artifact limitation.
+- [docs/PHASE_5_DEMO_SCRIPT.md](docs/PHASE_5_DEMO_SCRIPT.md) — Concise 2–3 minute real-audio demo video script and Kaggle recording guide.
 
 ## Repository Structure
 

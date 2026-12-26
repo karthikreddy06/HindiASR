@@ -7,6 +7,7 @@ import unittest
 
 from src.audio import (
     canonical_waveform_sha256,
+    chunk_waveform,
     quantile_summary,
     to_mono,
     validate_waveform,
@@ -87,6 +88,13 @@ class TestAudioUtilities(unittest.TestCase):
         self.assertEqual(summary["p50"], 3.0)
         self.assertEqual(summary["mean"], 3.0)
         self.assertEqual(summary["max"], 5.0)
+
+    def test_chunk_waveform(self) -> None:
+        self.assertEqual(chunk_waveform([], sample_rate=16000, chunk_duration_s=30.0), [])
+        wav = list(range(100))
+        chunks = chunk_waveform(wav, sample_rate=10, chunk_duration_s=4.0)
+        self.assertEqual([len(c) for c in chunks], [40, 40, 20])
+        self.assertEqual(chunks[0] + chunks[1] + chunks[2], wav)
 
 
 if __name__ == "__main__":

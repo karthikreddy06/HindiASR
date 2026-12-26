@@ -244,3 +244,18 @@ def quantile_summary(values: Sequence[float]) -> dict[str, float]:
         "p95": round(_pct(0.95), 4),
         "max": round(s[-1], 4),
     }
+
+
+def chunk_waveform(
+    samples: Any,
+    sample_rate: int = 16000,
+    chunk_duration_s: float = 30.0,
+) -> list[Any]:
+    """Split a 1D waveform into deterministic non-overlapping chunks."""
+    if sample_rate <= 0 or chunk_duration_s <= 0:
+        raise ValueError(f"Invalid chunking params: sr={sample_rate}, chunk_s={chunk_duration_s}")
+    chunk_len = int(round(sample_rate * chunk_duration_s))
+    n = len(samples)
+    if n == 0:
+        return []
+    return [samples[s : s + chunk_len] for s in range(0, n, chunk_len)]
