@@ -11,8 +11,8 @@ Reproducible, resource-constrained fine-tuning and evaluation of open-source Aut
 
 ## Project Status
 
-- **Current Phase:** Phase 3D — Best Checkpoint (Epoch 3) Pure-FP16 Validation & Export (**Awaiting Kaggle execution**)
-- **Measured Validation (239 samples):** Baseline Norm WER **66.81%** / CER **33.33%** → Phase 3C Epoch 3 (`amp_fp16`) Norm WER **46.63%** / CER **25.73%** (re-verification in pure FP16 pending in Phase 3D).
+- **Current Phase:** Phase 4 — Final Held-Out Test Evaluation (**Implemented locally; awaiting Kaggle execution**)
+- **Verified Validation (239 samples, Pure FP16, Epoch 3 `5a75ef383ddc2122`):** Norm WER `66.81%` → **`46.71%`** (-20.10 pp, -30.09% rel.) | Norm CER `33.33%` → **`25.74%`** (-7.60 pp, -22.79% rel.) | Repetition `21 → 2` | Near-truncation `29 → 14` | Anomaly noted: Latin presence `2 → 134` (investigating on validation in Phase 4).
 - **Budget:** ₹0 (free-tier compute only)
 - **Target Completion:** December 27, 2026 (3-day timeline)
 - **Primary Evaluation Focus:** Research rigor, controlled experimental methodology, Hindi Unicode hygiene, and measurable WER/CER improvement over a zero-shot baseline on an untouched test set.

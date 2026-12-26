@@ -9,6 +9,7 @@ from src.metrics import (
     compute_error_reduction,
     compute_wer_counts,
     evaluate_predictions,
+    paired_bootstrap_ci,
 )
 
 
@@ -57,6 +58,19 @@ class TestMetrics(unittest.TestCase):
         red = compute_error_reduction(baseline_err=40.0, finetuned_err=25.0)
         self.assertAlmostEqual(red["absolute_reduction_pp"], 15.0, places=4)
         self.assertAlmostEqual(red["relative_reduction_pct"], 37.5, places=4)
+
+    def test_paired_bootstrap_ci_deterministic(self) -> None:
+        refs = ["मैं घर जाता हूँ", "यह हिंदी वाक्य है", "आज मौसम अच्छा है", "भारत एक महान देश है"]
+        base = ["मैं स्कूल जाता हूँ अब", "यह गलत वाक्य है", "आज मौसम खराब है", "भारत एक देश है"]
+        ft = ["मैं घर जाता हूँ", "यह हिंदी वाक्य है", "आज मौसम अच्छा है", "भारत एक महान देश है"]
+        ci1 = paired_bootstrap_ci(refs, base, ft, char_level=False, n_bootstrap=300, seed=42)
+        ci2 = paired_bootstrap_ci(refs, base, ft, char_level=False, n_bootstrap=300, seed=42)
+        self.assertEqual(ci1, ci2)
+        self.assertGreater(ci1["observed_diff_pp"], 0.0)
+        self.assertLessEqual(ci1["ci95_low_pp"], ci1["observed_diff_pp"])
+        self.assertGreaterEqual(ci1["ci95_high_pp"], ci1["observed_diff_pp"])
+        with self.assertRaises(ValueError):
+            paired_bootstrap_ci(refs, base[:2], ft)
 
 
 if __name__ == "__main__":

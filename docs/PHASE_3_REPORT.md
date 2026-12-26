@@ -2,7 +2,7 @@
 
 **Project:** HindiASR (MySivi AI Technical Hiring Assignment)
 **Date:** December 26, 2026
-**Status:** Phase 3C full Kaggle LoRA training **COMPLETE** (Dec 26, 2026) — **awaiting Phase 3D pure-FP16 re-verification & artifact export**.
+**Status:** Phase 3D standalone recovery & pure-FP16 validation verification **COMPLETE** (Dec 26, 2026) — Epoch 3 adapter frozen (`sha256` prefix `5a75ef383ddc2122`).
 
 ---
 
@@ -110,8 +110,20 @@ Validation-only diagnostic over all **239** Phase 2 zero-shot predictions (`/kag
   2. *Exposure bias:* Teacher-forced `val_loss` measures next-token probability given gold prefixes, so it can improve smoothly even when free-running greedy decoding spirals.
   3. *Not persisted per-epoch predictions:* Phase 3C logged aggregate epoch metrics without dumping Epoch 1 text outputs, so root cause remains a hypothesis rather than a verified claim (document honestly as a limitation in the final report).
 
-## 8. Deliverables & Pending Execution
+## 8. Actual Phase 3D Verified Results (Pure FP16, Epoch 3 — Dec 26, 2026)
 
-- Local modules: [src/finetuning.py](../src/finetuning.py) + [tests/test_finetuning.py](../tests/test_finetuning.py).
-- Canonical notebook updated with verified Phase **3D** reload, integrity check, diagnostics, plots, processor/adapter export, and downloadable ZIP packaging; Phase 4 test evaluation remains unimplemented.
-- **Pending:** Kaggle execution of Phase 3D pure-FP16 re-verification on Epoch 3 (zero test inference).
+| Metric | Zero-Shot Baseline (Val, 239) | Fine-Tuned Epoch 3 (Val, 239) | Δ (pp) | Rel. Reduction |
+| :--- | :---: | :---: | :---: | :---: |
+| **Normalized WER (Primary)** | 66.8084% | **46.7086%** | **-20.0998 pp** | **-30.09%** |
+| **Normalized CER (Primary)** | 33.3346% | **25.7383%** | **-7.5963 pp** | **-22.79%** |
+| Raw WER (Secondary) | 71.4711% | 51.5715% | -19.8996 pp | -27.84% |
+| Raw CER (Secondary) | 34.3690% | 27.0516% | -7.3174 pp | -21.29% |
+
+- **JiWER cross-check:** `all_match = True` | **Eval time:** `112.076 s` | **Peak VRAM:** `0.9942 GiB` (pure `torch.float16`, identical decoding to Phase 2).
+- **Adapter SHA-256 prefix:** `5a75ef383ddc2122` | **Exported ZIP:** `/kaggle/working/HindiASR_phase3_artifacts.zip`.
+- **Diagnostic shift (Baseline → Epoch 3):** Repetition loops **`21 → 2`** (-90.5%); near-truncation **`29 → 14`** (-51.7%).
+- **Anomaly flagged for investigation (no model change):** **`Latin presence: 2 → 134`** out of 239 validation predictions. Phase 4 runs a **validation-only** token/character breakdown of `finetuned_val_predictions.jsonl` vs. references (and counts-only test reporting) without tuning or changing Epoch 3.
+
+## 9. Next Phase
+
+- **Phase 4:** Final held-out test evaluation on all 418 official test recordings (plus 417 short-form comparison) using the frozen Epoch 3 adapter — see [PHASE_4_REPORT.md](PHASE_4_REPORT.md).

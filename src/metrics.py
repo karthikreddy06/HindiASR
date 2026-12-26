@@ -11,6 +11,7 @@ Convention note:
 
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from typing import Sequence
 
@@ -147,4 +148,73 @@ def evaluate_predictions(
         "normalized_cer": _pack(norm_cer),
         "raw_wer": _pack(raw_wer),
         "raw_cer": _pack(raw_cer),
+    }
+
+
+def paired_bootstrap_ci(
+    references: Sequence[str],
+    base_hypotheses: Sequence[str],
+    ft_hypotheses: Sequence[str],
+    char_level: bool = False,
+    n_bootstrap: int = 2000,
+    seed: int = 42,
+) -> dict[str, float | int]:
+    """Paired bootstrap 95% CI on error-rate reduction (baseline - finetuned, pp).
+
+    Resamples utterance indices with replacement and computes exact corpus-level
+    edit-rate differences from precomputed per-utterance `(errors, ref_len)`.
+    """
+    n = len(references)
+    if not (n == len(base_hypotheses) == len(ft_hypotheses)):
+        raise ValueError("references, base_hypotheses, and ft_hypotheses must have equal length.")
+    if n == 0:
+        raise ValueError("Cannot run paired bootstrap on empty input.")
+
+    base_errs: list[int] = []
+    ft_errs: list[int] = []
+    ref_lens: list[int] = []
+    for ref, bh, fh in zip(references, base_hypotheses, ft_hypotheses):
+        r_seq = list(ref) if char_level else ref.split()
+        b_seq = list(bh) if char_level else bh.split()
+        f_seq = list(fh) if char_level else fh.split()
+        bs, bd, bi, _ = _align_counts(r_seq, b_seq)
+        fs, fd, fi, _ = _align_counts(r_seq, f_seq)
+        base_errs.append(bs + bd + bi)
+        ft_errs.append(fs + fd + fi)
+        ref_lens.append(len(r_seq))
+
+    tot_r = sum(ref_lens)
+    obs_base = (sum(base_errs) / tot_r * 100.0) if tot_r > 0 else 0.0
+    obs_ft = (sum(ft_errs) / tot_r * 100.0) if tot_r > 0 else 0.0
+    obs_diff = obs_base - obs_ft
+
+    rng = random.Random(seed)
+    diffs: list[float] = []
+    non_positive = 0
+    for _ in range(n_bootstrap):
+        be = fe = rl = 0
+        for _j in range(n):
+            idx = rng.randrange(n)
+            be += base_errs[idx]
+            fe += ft_errs[idx]
+            rl += ref_lens[idx]
+        if rl == 0:
+            d = 0.0
+        else:
+            d = ((be - fe) / rl) * 100.0
+        diffs.append(d)
+        if d <= 0.0:
+            non_positive += 1
+
+    diffs.sort()
+    lo_idx = int(round(0.025 * (n_bootstrap - 1)))
+    hi_idx = int(round(0.975 * (n_bootstrap - 1)))
+    return {
+        "n_samples": n,
+        "n_bootstrap": n_bootstrap,
+        "seed": seed,
+        "observed_diff_pp": round(obs_diff, 4),
+        "ci95_low_pp": round(diffs[lo_idx], 4),
+        "ci95_high_pp": round(diffs[hi_idx], 4),
+        "p_value_one_sided_le_zero": round(non_positive / n_bootstrap, 6),
     }
