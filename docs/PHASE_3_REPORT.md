@@ -43,8 +43,37 @@
   - Phase 3D (best adapter reload, sanity check, plots, JSON export): **~2–3 min**
   - **Total estimated wall time:** **~25–40 min** (estimated peak VRAM ~4–7 GiB on 14.56 GiB T4).
 
-## 4. Deliverables & Pending Execution
+## 4. Actual Phase 3A Kaggle Diagnostics (Measured Dec 26, 2026)
+
+Validation-only diagnostic over all **239** Phase 2 zero-shot predictions (`/kaggle/working/phase3_finetuning/phase3a_baseline_diagnostics.json`):
+
+| Diagnostic Metric | Count / Value | Interpretation |
+| :--- | :--- | :--- |
+| Samples | 239 | Full validation split |
+| Empty outputs | **0** | No silent failures |
+| Repetition loops | **21 (8.8%)** | Significant driver of greedy WER |
+| Near-truncation (`≥223/225` tokens) | **29 (12.1%)** | Often co-occurs with loops |
+| Non-Devanagari dominant | **0** | Hindi language prompt worked cleanly |
+| Latin script present | 2 | Expected loanwords/names |
+| Arabic/Urdu script present | 3 | Minor Devanagari↔Urdu script drift |
+| Length ratio `<0.5×` / `>1.5×` / `>2.0×` | 2 / 16 / **9** | Tail inflation from hallucinations/loops |
+| Length ratio stats (min / p50 / mean / p95 / max) | `0.083` / `1.0` / `1.07` / `1.731` / **`4.733`** | Median exact match; right-tail loop inflation |
+| GPU cleanup after releasing baseline | `0.0089 GiB` allocated / `0.0215 GiB` reserved | Ready for LoRA training |
+
+*Protocol discipline:* Locked greedy decoding (`language="hi"`, `task="transcribe"`, `num_beams=1`, `do_sample=False`, `max_new_tokens=225`, `forced_decoder_ids=None`) is **NOT** silently altered (no repetition penalties added).
+
+## 5. Pre-Training Fixes Applied (Before Phase 3B–3D)
+
+1. **Fail-fast OOM recovery (no silent epoch retry):** Phase 3C never repeats optimizer updates without rollback. On CUDA OOM, it frees memory and raises with the exact last complete checkpoint path and recommended `batch_size`/`grad_accum_steps` to resume cleanly.
+2. **GradScaler-guarded LR scheduler:** Advances `scheduler.step()` and `global_step` **only** when `scaler.get_scale() >= scale_before` (skipped overflow steps never advance LR).
+3. **Exact final accumulation window scaling:** Divides loss by exact window length (`win_size = win_end - win_start`), not always `grad_accum_steps`.
+4. **Phase 3B smoke-test OOM backoff + disk export:** Tests `batch_size` (`8→4→2→1`) preserving effective batch 16, asserts finite loss & nonzero finite adapter gradients, and writes `phase3b_smoke_test.json`.
+5. **Decoder label-length verification:** Asserts all 2,115 train and 239 validation label sequences satisfy `<= 448` tokens after single leading BOS stripping.
+6. **Verified checkpoint resume:** Persists & restores `batch_size`, `grad_accum_steps`, optimizer, scheduler, scaler, `global_step`, `best_*`, `no_improve`, `history`, and RNG states via `set_peft_model_state_dict`.
+7. **Consistent evaluation precision:** Phase 3D reloads base model in **pure FP16** (`PeftModel`) matching Phase 2 baseline precision & decoding kwargs identically; Phase 3C epoch-end validation precision (`amp_fp16`) is explicitly logged.
+
+## 6. Deliverables & Pending Execution
 
 - Local modules: [src/finetuning.py](../src/finetuning.py) + [tests/test_finetuning.py](../tests/test_finetuning.py).
-- Canonical notebook updated with Phase **3A, 3B, 3C, 3D** sections; Phase 4 test evaluation remains unimplemented.
-- **Pending:** Actual Kaggle execution of Phase 3A–3D (do not cite training WER/CER until executed).
+- Canonical notebook updated with corrected Phase **3B, 3C, 3D** sections; Phase 4 test evaluation remains unimplemented.
+- **Pending:** Kaggle execution of Phase 3B–3D (do not cite training WER/CER until executed).

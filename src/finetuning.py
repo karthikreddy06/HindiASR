@@ -315,3 +315,108 @@ def compute_trainable_stats(model: Any) -> dict[str, Any]:
 def config_dict(cfg: TrainingConfig) -> dict[str, Any]:
     """Serialize TrainingConfig to plain JSON-compatible dict."""
     return asdict(cfg)
+
+
+def validate_label_lengths(
+    label_seqs: Sequence[Sequence[int]],
+    bos_token_id: int | None = 50258,
+    max_len: int = 448,
+    split_name: str = "split",
+) -> dict[str, Any]:
+    """Verify all target sequences satisfy Whisper's decoder token length limit."""
+    if not label_seqs:
+        return {"split": split_name, "count": 0, "min": 0, "max": 0, "overflow_count": 0}
+    lengths = [
+        len(strip_single_leading_bos(seq, bos_token_id)) if bos_token_id is not None else len(seq)
+        for seq in label_seqs
+    ]
+    overflows = [i for i, ln in enumerate(lengths) if ln > max_len]
+    if overflows:
+        raise ValueError(
+            f"{split_name} has {len(overflows)} label sequence(s) exceeding max_len={max_len} "
+            f"(first index={overflows[0]}, len={lengths[overflows[0]]})."
+        )
+    s_len = sorted(lengths)
+    return {
+        "split": split_name,
+        "count": len(lengths),
+        "min": s_len[0],
+        "p50": s_len[len(s_len) // 2],
+        "max": s_len[-1],
+        "overflow_count": 0,
+        "max_allowed": max_len,
+    }
+
+
+def compute_accum_windows(num_batches: int, accum_steps: int) -> list[tuple[int, int, int]]:
+    """Return `(start, end, window_size)` tuples so final window scales by exact size."""
+    if num_batches < 0 or accum_steps < 1:
+        raise ValueError(f"Invalid inputs: num_batches={num_batches}, accum_steps={accum_steps}")
+    return [
+        (start, min(start + accum_steps, num_batches), min(accum_steps, num_batches - start))
+        for start in range(0, num_batches, accum_steps)
+    ]
+
+
+def should_step_scheduler(scale_before: float, scale_after: float) -> bool:
+    """Advance LR scheduler only when GradScaler did not skip the optimizer step."""
+    return scale_after >= scale_before
+
+
+def select_smoke_batch_size(
+    initial_bs: int,
+    effective_bs: int,
+    try_fn: Any,
+    min_bs: int = 1,
+    on_oom_cleanup: Any | None = None,
+) -> tuple[int, int, Any]:
+    """Try `initial_bs` and halve on CUDA OOM during Phase 3B smoke testing."""
+    bs = initial_bs
+    while bs >= min_bs:
+        accum = max(1, math.ceil(effective_bs / bs))
+        try:
+            result = try_fn(bs)
+            return bs, accum, result
+        except Exception as exc:
+            msg = str(exc).lower()
+            is_oom = ("out of memory" in msg and "cuda" in msg) or exc.__class__.__name__ == "OutOfMemoryError"
+            if not is_oom:
+                raise
+            if on_oom_cleanup is not None:
+                on_oom_cleanup()
+            if bs <= min_bs:
+                raise RuntimeError(f"Smoke test CUDA OOM persisted at min_bs={min_bs}.") from exc
+            bs = max(min_bs, bs // 2)
+    raise RuntimeError("No valid batch size found during smoke test.")
+
+
+def build_resume_state_check(state: Mapping[str, Any]) -> dict[str, Any]:
+    """Validate required fields exist in a resumable training checkpoint state."""
+    required = (
+        "epoch",
+        "global_step",
+        "batch_size",
+        "grad_accum_steps",
+        "optimizer",
+        "scheduler",
+        "scaler",
+        "best_wer",
+        "best_cer",
+        "best_vloss",
+        "best_ep",
+        "no_improve",
+        "history",
+        "py_rng",
+        "np_rng",
+        "torch_rng",
+    )
+    missing = [k for k in required if k not in state]
+    if missing:
+        raise KeyError(f"Checkpoint state missing required keys: {missing}")
+    return {
+        "epoch": int(state["epoch"]),
+        "global_step": int(state["global_step"]),
+        "batch_size": int(state["batch_size"]),
+        "grad_accum_steps": int(state["grad_accum_steps"]),
+        "history_len": len(state["history"]),
+    }

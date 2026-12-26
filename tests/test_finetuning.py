@@ -8,8 +8,13 @@ from src.finetuning import (
     TrainingConfig,
     analyze_prediction_diagnostics,
     build_lora_config_dict,
+    build_resume_state_check,
+    compute_accum_windows,
     is_better_checkpoint,
     pad_and_mask_labels,
+    select_smoke_batch_size,
+    should_step_scheduler,
+    validate_label_lengths,
     validate_smoke_test_result,
 )
 
@@ -89,6 +94,54 @@ class TestFinetuningHelpers(unittest.TestCase):
             validate_smoke_test_result(1.2, [0.0, 0.0])
         with self.assertRaises(RuntimeError):
             validate_smoke_test_result(1.2, [0.1, float("inf")])
+
+    def test_validate_label_lengths(self) -> None:
+        ok = validate_label_lengths([[50258, 10, 20, 50257], [50258, 30, 50257]], bos_token_id=50258, max_len=4, split_name="val")
+        self.assertEqual(ok["max"], 3)
+        self.assertEqual(ok["overflow_count"], 0)
+        with self.assertRaises(ValueError):
+            validate_label_lengths([[50258, 1, 2, 3, 4, 50257]], bos_token_id=50258, max_len=4, split_name="train")
+
+    def test_compute_accum_windows_final_incomplete(self) -> None:
+        wins = compute_accum_windows(num_batches=5, accum_steps=2)
+        self.assertEqual(wins, [(0, 2, 2), (2, 4, 2), (4, 5, 1)])
+        # Ensure sum of exact weights per full+partial window averages correctly
+        self.assertEqual(sum(w[2] for w in wins), 5)
+
+    def test_should_step_scheduler_gradscaler_overflow(self) -> None:
+        self.assertTrue(should_step_scheduler(65536.0, 65536.0))
+        self.assertTrue(should_step_scheduler(65536.0, 131072.0))
+        self.assertFalse(should_step_scheduler(65536.0, 32768.0))
+
+    def test_select_smoke_batch_size_oom_backoff(self) -> None:
+        cleanups = {"n": 0}
+
+        def _try(bs):
+            if bs > 4:
+                raise RuntimeError("CUDA out of memory")
+            return {"bs": bs, "loss": 1.5}
+
+        bs, acc, res = select_smoke_batch_size(
+            initial_bs=8,
+            effective_bs=16,
+            try_fn=_try,
+            min_bs=1,
+            on_oom_cleanup=lambda: cleanups.__setitem__("n", cleanups["n"] + 1),
+        )
+        self.assertEqual((bs, acc, res["bs"], cleanups["n"]), (4, 4, 4, 1))
+
+    def test_build_resume_state_check(self) -> None:
+        good = {
+            "epoch": 2, "global_step": 266, "batch_size": 8, "grad_accum_steps": 2,
+            "optimizer": {}, "scheduler": {}, "scaler": {}, "best_wer": 40.0,
+            "best_cer": 20.0, "best_vloss": 0.9, "best_ep": 2, "no_improve": 0,
+            "history": [{}, {}], "py_rng": None, "np_rng": None, "torch_rng": None,
+        }
+        info = build_resume_state_check(good)
+        self.assertEqual((info["batch_size"], info["grad_accum_steps"], info["history_len"]), (8, 2, 2))
+        bad = dict(good); bad.pop("batch_size")
+        with self.assertRaises(KeyError):
+            build_resume_state_check(bad)
 
 
 if __name__ == "__main__":
