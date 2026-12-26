@@ -1,49 +1,69 @@
 # HindiASR
 
-Reproducible, resource-constrained fine-tuning and evaluation of open-source Automatic Speech Recognition (ASR) for Hindi speech, developed as a technical hiring assignment for **MySivi AI**.
+Reproducible, ₹0-budget fine-tuning and evaluation of `openai/whisper-small` with LoRA for Hindi Automatic Speech Recognition (ASR), submitted for the **MySivi AI** Applied AI Technical Hiring Assignment.
 
 ## Public Links
 
-> **Status:** Phase 0 complete — links will be populated upon completion of Phase 3 (Dec 27, 2026).
+> **Status:** Final research report, charts, code, tests, and standalone Kaggle Phase 5 demo cell are complete. Populate the live links below after running Phase 5 and recording the demo video.
 
-- **Executable Notebook (Kaggle / Colab):** _TBD (Phase 1–3)_
-- **Real-Audio Demonstration Video:** _TBD (Phase 3)_
+- **Public Kaggle Notebook:** `[PENDING — Set Kaggle notebook Public & paste URL]`
+- **Real-Audio Demonstration Video (3–5 min):** `[PENDING — Record Phase 5 demo, upload Unlisted/Public & paste URL]`
+- **Final Research Report:** [docs/HindiASR_Final_Report.pdf](docs/HindiASR_Final_Report.pdf) | [docs/HindiASR_Final_Report.docx](docs/HindiASR_Final_Report.docx) (editable)
 
-## Project Status
+## Key Verified Results (Held-Out FLEURS Hindi Test, `N = 418`, Pure FP16)
 
-- **Current Phase:** Phase 5 — Real-World Hindi Audio Demonstration & Video (**Code ready; awaiting recorded demo clips & public links**)
-- **Final Held-Out Test (`N = 418`, Pure FP16, Frozen Epoch 3 `5a75ef383ddc2122`):** Norm WER **`66.42%` → `47.99%`** (-18.44 pp, **-27.76% rel.**, 95% CI `[14.64, 22.87]` pp) | Norm CER **`33.79%` → `27.14%`** (-6.65 pp, **-19.68% rel.**, 95% CI `[3.42, 10.23]` pp) | Raw WER `71.28%` → `52.39%` | Raw CER `34.78%` → `28.30%` | JiWER `all_match=True` | Short-form `N=417`: `66.07%` → `47.85%` | Long-form `N=1`: `118.31%` → `67.61%`.
-- **Diagnostics & Honest Limitation:** Repetition loops **`32 → 2`**, near-truncation **`57 → 30`**, **but** Latin script artifact presence rose **`7 → 241`** (e.g., validation tokens `absolvi`, `prend`, `absolute`); documented candidly without post-hoc test tuning.
-- **Budget:** ₹0 (free-tier compute only)
-- **Target Completion:** December 27, 2026 (3-day timeline)
-- **Primary Evaluation Focus:** Research rigor, controlled experimental methodology, Hindi Unicode hygiene, and measurable WER/CER improvement over a zero-shot baseline on an untouched test set.
+Frozen Epoch 3 LoRA adapter (`r=32`, `alpha=64`, `q_proj`/`v_proj`, **3.54M trainable = 1.4429%**, SHA-256 prefix **`5a75ef383ddc2122`**):
 
-## Selected Approach (Phase 0 Decision)
+| Metric | Zero-Shot Baseline | LoRA Epoch 3 | Absolute Δ | Rel. Reduction | Paired Bootstrap 95% CI |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Normalized WER (Primary)** | 66.4246% | **47.9857%** | **−18.4389 pp** | **−27.76%** | **`[14.64, 22.87]` pp** |
+| **Normalized CER (Primary)** | 33.7854% | **27.1353%** | **−6.6501 pp** | **−19.68%** | **`[3.42, 10.23]` pp** |
+| Raw WER (Secondary) | 71.2837% | 52.3898% | −18.8939 pp | −26.51% | — |
+| Raw CER (Secondary) | 34.7811% | 28.2966% | −6.4845 pp | −18.64% | — |
+| Short-Form Norm WER (`N = 417`) | 66.0653% | 47.8498% | −18.2155 pp | −27.57% | JiWER `all_match=True` |
+| Long-Form Norm WER (`N = 1`, 30 s chunks) | 118.31% | 67.61% | −50.70 pp | −42.85% | Included in `N = 418` |
 
-| Component | Selection | Rationale |
-| :--- | :--- | :--- |
-| **Base Model** | `openai/whisper-small` (~244M, Apache-2.0 on HF card / MIT on OpenAI repo) | Zero-shot Hindi baseline (43.6% FLEURS WER reported in arXiv:2212.04356) with enough headroom for measurable gain and fast T4 fine-tuning. |
-| **Fine-Tuning Method** | LoRA (FP16, `q_proj` & `v_proj`) | Low overfitting risk on small training data, ~1–2% trainable parameters, compact adapters, fast convergence, and easy reproducibility without NF4 quantization overhead. |
-| **Primary Dataset** | `google/fleurs` (`hi_in`, CC-BY-4.0) | Non-gated, 1.86 GiB (2.00 GB) Parquet (`revision="refs/convert/parquet"`), 16 kHz, official `train`/`validation`/`test` splits (2,120 / 239 / 418 rows). Paper documents speaker-disjoint splits; HF Parquet omits `speaker_id`. |
-| **Secondary Data Option** | `ai4bharat/Kathbath` (`hindi`, CC-BY-4.0, auto-gated) or OpenSLR 103 (MUCS Hindi) | Fallback augmentation pool only if FLEURS-only training underfits or shows insufficient improvement (requires HF terms acceptance for Kathbath). |
-| **Training Environment** | Kaggle Notebooks Free GPU (`T4 x2`, ~30 h/wk, 12 h session) | Predictable weekly quota and background execution (`Save & Run All`); Google Colab free single T4 as fallback. |
-| **Local Development** | Windows 11, Git 2.53.0, Python 3.14.3, 15.71 GB RAM, RTX 2050 (4 GB VRAM) | Used strictly for planning, documentation, code authoring, and Git control; training runs on Kaggle/Colab Linux GPUs. |
-
-## Documentation Index
-
-- [docs/RESEARCH.md](docs/RESEARCH.md) — Hardware audit, model/dataset comparisons, fine-tuning strategy, compute feasibility, and authoritative sources.
-- [docs/EXPERIMENTAL_PROTOCOL.md](docs/EXPERIMENTAL_PROTOCOL.md) — Controlled protocol, splits, leakage checks, Devanagari normalization, decoding settings, metrics, error analysis, and threats to validity.
-- [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) — Initial hyperparameters, fallback configs, checkpoint recovery, risk register, and 3-day execution schedule.
-- [docs/PHASE_0_REPORT.md](docs/PHASE_0_REPORT.md) — Concise sign-off summary addressing all 10 Phase 0 acceptance criteria (updated with Phase 1 corrections).
-- [docs/PHASE_1_REPORT.md](docs/PHASE_1_REPORT.md) — Phase 1 dataset verification, normalization/auditing implementation, and actual Kaggle audit results.
-- [docs/PHASE_2_REPORT.md](docs/PHASE_2_REPORT.md) — Zero-shot baseline evaluation implementation and measured validation metrics.
-- [docs/PHASE_3_REPORT.md](docs/PHASE_3_REPORT.md) — LoRA fine-tuning, diagnostics, smoke test, training curve results, and pure-FP16 Epoch 3 verification.
-- [docs/PHASE_4_REPORT.md](docs/PHASE_4_REPORT.md) — Final held-out test evaluation (418 & 417), paired bootstrap 95% CIs, and Latin artifact limitation.
-- [docs/PHASE_5_DEMO_SCRIPT.md](docs/PHASE_5_DEMO_SCRIPT.md) — Concise 2–3 minute real-audio demo video script and Kaggle recording guide.
+- **Diagnostics (Baseline → Epoch 3):** Repetition loops **`32 → 2`** (−93.8%) | Near-truncation **`57 → 30`** (−47.4%) | **Unwanted Latin script presence `7 → 241`** (e.g., validation tokens `absolvi`, `prend`, `absolute` — reported transparently without test tuning).
+- **Phase 5 Real-Audio Demo:** Ready in notebook cell `phase5-demo` (4 clips: `clip1_clean.wav`–`clip4_noise.wav`, provisional references marked until verified against recordings; raw voice files excluded from Git/ZIP for privacy).
 
 ## Repository Structure
 
-- `src/` — Deterministic Hindi normalization, audio decoding/preprocessing, dataset auditing, and WER/CER metric helpers.
-- `tests/` — Lightweight CPU-compatible unit tests (`unittest` / `pytest`).
-- `notebooks/HindiASR_Finetuning.ipynb` — Self-contained Kaggle notebook for Phase 1 verification, auditing, preprocessing, and visualization.
-- `requirements.txt` — Pinned HF/ASR dependencies (excludes `torch`/`torchaudio` to preserve Kaggle's CUDA build).
+```text
+HindiASR/
+├── README.md
+├── requirements.txt
+├── .gitignore
+├── notebooks/
+│   └── HindiASR_Finetuning.ipynb     # End-to-end self-contained Kaggle notebook (Phases 1–5 + recovery)
+├── src/
+│   ├── normalization.py              # Lossless Devanagari NFC normalization (training & eval tiers)
+│   ├── audio.py                      # SoundFile decoding, mono/16 kHz, validation, SHA-256, chunking
+│   ├── dataset_audit.py              # Schema, duplicate, overlap & conditional speaker checks
+│   ├── metrics.py                    # Corpus WER/CER edit counts, error reduction, paired bootstrap CI
+│   ├── preprocessing.py              # Pinned HF Parquet URL loader & JSONL manifest writer
+│   ├── baseline_eval.py              # Validation-only FP16 baseline evaluation w/ OOM backoff
+│   └── finetuning.py                 # Diagnostics, BOS/label checks, LoRA helpers, GradScaler guards
+├── tests/                            # 42 CPU-compatible stdlib unit tests (no GPU/HF install required)
+└── docs/
+    ├── HindiASR_Final_Report.pdf     # Single submission research report (PDF)
+    ├── HindiASR_Final_Report.docx    # Editable submission report (DOCX)
+    ├── assets/                       # Verified 200-DPI charts generated from measured results
+    ├── PHASE_0_REPORT.md … PHASE_4_REPORT.md
+    ├── PHASE_5_DEMO_SCRIPT.md        # Exact 3–5 min video script & recording checklist
+    ├── RESEARCH.md
+    ├── EXPERIMENTAL_PROTOCOL.md
+    └── IMPLEMENTATION_PLAN.md
+```
+
+## Quick Reproducibility
+
+1. **Run local CPU unit tests (zero ML installs required):**
+   ```powershell
+   py -3.12 -m unittest discover -s tests -v
+   ```
+   Verified result: **42 / 42 PASSED**.
+2. **Reproduce on Kaggle Free GPU (`T4 x2`, Internet On):**
+   Import [notebooks/HindiASR_Finetuning.ipynb](notebooks/HindiASR_Finetuning.ipynb), verify CUDA PyTorch is preserved, and run Sections 1–5 (pinned `openai/whisper-small @ 973afd24965f72e36ca33b3055d56a652f456b4d`, `google/fleurs` `hi_in` `@ d5f215a493cfee7cb1c6cf53fca907904cd02f61`).
+3. **Attribution & Licenses:**
+   - Google FLEURS (*Conneau et al., 2022, arXiv:2205.12446*) — **CC-BY-4.0**.
+   - OpenAI Whisper Small (*Radford et al., 2022, arXiv:2212.04356*) — **Apache-2.0** (HF card) / **MIT** (OpenAI repo).

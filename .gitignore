@@ -40,3 +40,6 @@ kaggle.json
 Thumbs.db
 .vscode/
 .idea/
+
+# Submission archives (generated artifact, do not commit to Git)
+*.zip
