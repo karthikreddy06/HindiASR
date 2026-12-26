@@ -2,7 +2,7 @@
 
 **Project:** HindiASR (MySivi AI Technical Hiring Assignment)
 **Date:** December 26, 2026
-**Status:** Implemented and unit-tested locally — **awaiting Kaggle GPU execution** (no training metrics fabricated).
+**Status:** Phase 3C full Kaggle LoRA training **COMPLETE** (Dec 26, 2026) — **awaiting Phase 3D pure-FP16 re-verification & artifact export**.
 
 ---
 
@@ -86,8 +86,32 @@ Validation-only diagnostic over all **239** Phase 2 zero-shot predictions (`/kag
 
 - **Phase 3C streaming update:** Replaced `batches_list = list(loader)` with streaming `iter(loader)` per accumulation window (constant batch RAM, exact `w_size` scaling incl. final incomplete window, `scaler.unscale_` before clipping, GradScaler-guarded LR stepping, fail-fast OOM).
 
-## 7. Deliverables & Pending Execution
+## 7. Actual Phase 3C Full Kaggle Training Results (Measured Dec 26, 2026)
+
+| Epoch | Train Loss | Val Loss | Val Norm WER | Val Norm CER | Val Raw WER | Selected |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 0 (Zero-Shot Baseline) | — | — | 66.8084% | 33.3346% | 71.4711% | Baseline |
+| 1 | 1.2736 | 0.6506 | 198.22% | 163.86% | 193.23% | — |
+| 2 | 0.5575 | 0.5460 | 50.06% | 26.53% | 54.75% | — |
+| **3** | **0.4660** | **0.5083** | **46.6346%** | **25.7272%** | **51.52%** | **Best (Locked Rule)** |
+| 4 | 0.4251 | 0.4956 | 47.36% | 24.59% | 52.97% | — |
+| 5 | 0.4089 | 0.4943 | 46.84% | 23.68% | 52.52% | Early stop (patience 2) |
+
+- **Total runtime:** `2,143.1 s` (~35.7 min) | **Peak VRAM:** `7.94 GiB` / `14.56 GiB` Tesla T4
+- **Optimizer updates:** `664` successful, **`1`** skipped by GradScaler overflow guard (`665` total windows across 5 epochs)
+- **Best checkpoint (strictly lowest normalized validation WER):** **Epoch 3** (`46.6346%` norm WER, `25.7272%` norm CER, `amp_fp16` during training loop — **to be re-verified in pure FP16 during Phase 3D**).
+- **Note on Epoch 4–5 CER vs. WER:** Validation loss and CER continued improving slightly after Epoch 3 (`25.73% → 24.59% → 23.68%`), while normalized WER fluctuated slightly above Epoch 3 (`46.63% → 47.36% → 46.84%`). Under the pre-registered selection rule, **Epoch 3 is strictly retained** (Epoch 5 is NOT selected).
+
+### Epoch 1 Degradation — Factual Investigation & Hypotheses (Unconfirmed)
+
+- **Observed facts:** At Epoch 1, cross-entropy `val_loss` already fell to `0.6506` while autoregressive greedy `norm_WER` spiked to `198.22%` (`norm_CER = 163.86%`), then recovered sharply at Epoch 2 (`50.06%` WER / `26.53%` CER). Notice `WER > 100%` requires heavy insertions/loops exceeding reference length.
+- **Unconfirmed hypotheses (cannot be confirmed without saved Epoch 1 prediction texts):**
+  1. *Autoregressive repetition/EOS miscalibration:* Early LoRA updates (`lr=1e-4` warmup) may shift decoder output distributions before EOS stopping probabilities stabilize, producing runaway loops up to `max_new_tokens=225` (similar to the 21 loops already seen in the zero-shot baseline diagnostics).
+  2. *Exposure bias:* Teacher-forced `val_loss` measures next-token probability given gold prefixes, so it can improve smoothly even when free-running greedy decoding spirals.
+  3. *Not persisted per-epoch predictions:* Phase 3C logged aggregate epoch metrics without dumping Epoch 1 text outputs, so root cause remains a hypothesis rather than a verified claim (document honestly as a limitation in the final report).
+
+## 8. Deliverables & Pending Execution
 
 - Local modules: [src/finetuning.py](../src/finetuning.py) + [tests/test_finetuning.py](../tests/test_finetuning.py).
-- Canonical notebook updated with streaming Phase **3C**; Phase 4 test evaluation remains unimplemented.
-- **Pending:** Kaggle execution of Phase 3C–3D (do not cite training WER/CER until executed).
+- Canonical notebook updated with verified Phase **3D** reload, integrity check, diagnostics, plots, processor/adapter export, and downloadable ZIP packaging; Phase 4 test evaluation remains unimplemented.
+- **Pending:** Kaggle execution of Phase 3D pure-FP16 re-verification on Epoch 3 (zero test inference).
