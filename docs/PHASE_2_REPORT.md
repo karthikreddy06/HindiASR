@@ -2,7 +2,7 @@
 
 **Project:** HindiASR (MySivi AI Technical Hiring Assignment)
 **Date:** December 25, 2026
-**Status:** Implemented and unit-tested locally — **awaiting Kaggle GPU execution** (no baseline WER/CER, RTF, or VRAM values are reported yet).
+**Status:** Kaggle GPU execution **COMPLETE** (Dec 25, 2026) — real zero-shot baseline metrics recorded below.
 
 ---
 
@@ -40,8 +40,28 @@ Documented in [docs/EXPERIMENTAL_PROTOCOL.md](EXPERIMENTAL_PROTOCOL.md#33-propos
 - Additionally report the **417-sample short-form (≤30 s)** subset comparison.
 - Finalize long-form decoding parameters before running test inference; never use test results for model selection.
 
-## 5. Verification & Next Step
+## 5. Actual Measured Kaggle Baseline Results (Validation Split Only)
 
-- Local CPU unit tests: **30 / 30 passed** (`py -3.12 -m unittest discover -s tests -v`), including 6 new Phase 2 tests covering Parquet URL resolution, validation-only guard, OOM backoff without sample loss, RTF summary, and artifact count guards.
-- Notebook syntax/cell validation: pending immediately after regeneration.
-- **Not Executed Yet:** Kaggle GPU zero-shot baseline run on the 239 validation samples (no GPU metrics fabricated). LoRA training intentionally deferred.
+Executed Dec 25, 2026 on pinned `openai/whisper-small` (`973afd24965f72e36ca33b3055d56a652f456b4d`), **239 / 239 validation samples**, zero test inference:
+
+| Metric | Measured Value |
+| :--- | :--- |
+| **Normalized WER (Primary)** | **66.8084%** |
+| **Normalized CER (Primary)** | **33.3346%** |
+| Raw WER (Secondary) | 71.4711% |
+| Raw CER (Secondary) | 34.3690% |
+| JiWER Cross-Check | `all_match = True` |
+| Total Audio Duration | 2,565.12 s (0.7125 h) |
+| Inference Wall Time | 84.3691 s |
+| Real-Time Factor (RTF) | **0.032891** |
+| Peak Allocated VRAM | **0.9888 GiB** |
+| Hardware / Precision | Tesla T4 (`cuda:0`), `torch.float16`, batch size `8` (final batch `7`), 0 OOM, 0 dropped |
+| Output Path | `/kaggle/working/phase2_baseline` |
+
+- **Non-blocking warning noted:** `torch_dtype` is deprecated in newer Transformers releases; Phase 3 uses `dtype=` with fallback to `torch_dtype=` where needed.
+- **Note on WER vs. Whisper paper (43.6%):** Our zero-shot validation WER (66.81%) is materially higher than the Whisper paper's FLEURS `hi` test figure; Phase 3A performs a validation-only diagnostic (empty outputs, repetition, truncation, Urdu/Latin script drift, length mismatches) before fine-tuning.
+
+## 6. Verification & Next Step
+
+- Local CPU unit tests: **30 / 30 passed** (`py -3.12 -m unittest discover -s tests -v`).
+- **Next:** Phase 3 LoRA fine-tuning (see [PHASE_3_REPORT.md](PHASE_3_REPORT.md)).

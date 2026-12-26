@@ -11,7 +11,8 @@ Reproducible, resource-constrained fine-tuning and evaluation of open-source Aut
 
 ## Project Status
 
-- **Current Phase:** Phase 2 — Zero-Shot Baseline Evaluation (**Implemented locally; awaiting Kaggle execution**)
+- **Current Phase:** Phase 3 — Whisper-Small LoRA Fine-Tuning (**Implemented locally; awaiting Kaggle GPU execution**)
+- **Measured Zero-Shot Baseline (Val, 239 samples):** Norm WER **66.81%**, Norm CER **33.33%** | Raw WER **71.47%**, Raw CER **34.37%** (`all_match=True` vs JiWER; RTF `0.0329`, peak VRAM `0.99 GiB`).
 - **Budget:** ₹0 (free-tier compute only)
 - **Target Completion:** December 27, 2026 (3-day timeline)
 - **Primary Evaluation Focus:** Research rigor, controlled experimental methodology, Hindi Unicode hygiene, and measurable WER/CER improvement over a zero-shot baseline on an untouched test set.
